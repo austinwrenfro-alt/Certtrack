@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="theme-color" content="#080b10"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="CertTrack"/>
+<title>CertTrack – Renewal Manager</title>
+<link rel="manifest" href="./manifest.json"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+/* ── Reset & Base ─────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080b10;--surface:#0d1117;--surface2:#161b22;--border:#21262d;--border2:#2d333b;
+  --text:#e6edf3;--text2:#c9d1d9;--muted:#768390;--dim:#484f58;
+  --blue:#388bfd;--blue-dark:#1f6feb;--blue-glow:rgba(31,111,235,0.35);
+  --green:#3fb950;--green-bg:rgba(63,185,80,0.1);--green-ring:rgba(63,185,80,0.25);
+  --yellow:#d29922;--yellow-bg:rgba(210,153,34,0.1);--yellow-ring:rgba(210,153,34,0.25);
+  --red:#f85149;--red-bg:rgba(248,81,73,0.1);--red-ring:rgba(248,81,73,0.25);
+  --radius:12px;--font:'Outfit',sans-serif;--mono:'JetBrains Mono',monospace;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--font);-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button{font-family:var(--font);cursor:pointer;border:none;background:none;color:inherit}
+input,select,textarea{font-family:var(--font);background:var(--bg);color:var(--text2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:14px;outline:none;width:100%;transition:border-color .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--blue)}
+select option{background:var(--surface)}
+textarea{resize:vertical}
+input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.5)}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ── Layout ───────────────────────────────────── */
+#app{display:flex;flex-direction:column;height:100%;padding-top:var(--safe-top)}
+.main-scroll{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+
+/* ── Top Nav ──────────────────────────────────── */
+.topnav{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 16px 12px;border-bottom:1px solid var(--border);
+  background:rgba(8,11,16,.9);backdrop-filter:blur(12px);
+  position:sticky;top:0;z-index:50;
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-icon{font-size:22px;line-height:1}
+.brand-name{font-size:18px;font-weight:800;color:var(--text);letter-spacing:-.4px}
+.brand-sub{font-size:10px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase;margin-top:1px}
+.nav-tabs{display:flex;gap:2px;background:var(--surface2);border-radius:8px;padding:3px}
+.nav-tab{padding:6px 14px;border-radius:6px;font-size:12px;font-weight:500;color:var(--muted);transition:all .15s}
+.nav-tab.active{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.add-fab{
+  width:38px;height:38px;border-radius:50%;
+  background:linear-gradient(135deg,var(--blue-dark),var(--blue));
+  color:#fff;font-size:22px;line-height:1;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 14px var(--blue-glow);
+  transition:transform .15s,box-shadow .15s;
+  flex-shrink:0;
+}
+.add-fab:active{transform:scale(.92)}
+
+/* ── Page ─────────────────────────────────────── */
+.page{display:none;padding:16px 16px calc(16px + var(--safe-bottom))}
+.page.active{display:block}
+
+/* ── Stats row ────────────────────────────────── */
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.stat-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:12px 10px;text-align:center;cursor:pointer;transition:all .15s;
+}
+.stat-card.active-filter{border-color:currentColor}
+.stat-card:active{transform:scale(.97)}
+.stat-num{font-size:26px;font-weight:800;line-height:1;font-family:var(--mono)}
+.stat-lbl{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.07em;margin-top:4px}
+
+/* ── Search / Sort ────────────────────────────── */
+.filter-row{display:flex;gap:8px;margin-bottom:12px;align-items:center}
+.search-wrap{position:relative;flex:1}
+.search-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--dim);font-size:15px;pointer-events:none}
+.search-input{padding-left:32px}
+.sort-select{flex:0 0 auto;width:auto;padding:10px 10px}
+
+/* ── Cat pills ────────────────────────────────── */
+.cat-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.cat-row::-webkit-scrollbar{display:none}
+.cat-pill{flex-shrink:0;background:none;border:1px solid var(--border);border-radius:20px;padding:5px 14px;font-size:12px;font-weight:500;color:var(--dim);transition:all .15s;white-space:nowrap}
+.cat-pill.active{background:var(--surface2);border-color:var(--blue);color:#79c0ff}
+.cat-pill:active{transform:scale(.95)}
+
+/* ── Cert Cards ───────────────────────────────── */
+.card-list{display:flex;flex-direction:column;gap:10px}
+.cert-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  overflow:hidden;transition:border-color .15s;
+}
+.cert-card .card-accent{height:3px;width:100%}
+.card-header{padding:14px 14px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;cursor:pointer}
+.card-meta-row{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.cat-badge{font-size:10px;font-weight:600;border-radius:4px;padding:2px 7px;letter-spacing:.04em}
+.cert-name{font-size:15px;font-weight:700;color:var(--text);line-height:1.3}
+.cert-issuer{font-size:12px;color:var(--dim);margin-top:3px}
+.status-pill{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;border-radius:20px;padding:4px 10px;white-space:nowrap;border:1px solid transparent}
+.status-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.expiring .status-dot{animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.days-chip{font-size:11px;font-family:var(--mono);color:var(--dim);margin-top:4px;text-align:right}
+
+/* ── Date row ─────────────────────────────────── */
+.date-strip{
+  display:grid;grid-template-columns:1fr 1fr 1fr;
+  gap:0;border-top:1px solid var(--border);
+  padding:10px 14px;
+}
+.date-cell{display:flex;flex-direction:column;gap:3px}
+.date-cell+.date-cell{border-left:1px solid var(--border);padding-left:12px;margin-left:-1px}
+.dlbl{font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.07em}
+.dval{font-size:12px;color:var(--text2);font-family:var(--mono);line-height:1.3}
+
+/* ── Card actions bar ─────────────────────────── */
+.card-actions{display:flex;justify-content:flex-end;gap:6px;padding:8px 14px;border-top:1px solid var(--border)}
+.ghost-btn{border:1px solid var(--border2);border-radius:6px;padding:5px 12px;font-size:12px;color:var(--muted);transition:all .15s}
+.ghost-btn:active{transform:scale(.95)}
+.ghost-btn.danger{color:var(--red)}
+
+/* ── Expanded panel ───────────────────────────── */
+.expanded-panel{border-top:1px solid var(--border);padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.notes-row{font-size:13px;color:var(--muted);line-height:1.5}
+.notes-lbl{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.07em;display:block;margin-bottom:3px}
+.notif-section-title{font-size:12px;font-weight:700;color:var(--text);display:flex;align-items:center;justify-content:space-between}
+.notif-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.notif-row{
+  background:var(--bg);border:1px solid var(--border);border-radius:8px;
+  padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;
+}
+.notif-info{flex:1;min-width:0}
+.notif-label{font-size:13px;color:var(--text2);display:block;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notif-meta{font-size:10px;color:var(--dim);font-family:var(--mono)}
+.sent-badge{font-size:10px;color:var(--green);background:var(--green-bg);border-radius:4px;padding:2px 7px;white-space:nowrap}
+.no-notif{font-size:12px;color:var(--dim);font-style:italic}
+
+/* ── Bottom nav ───────────────────────────────── */
+.bottom-nav{
+  display:flex;border-top:1px solid var(--border);background:rgba(8,11,16,.95);
+  backdrop-filter:blur(12px);padding-bottom:var(--safe-bottom);flex-shrink:0;
+}
+.bnav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 0;font-size:10px;color:var(--dim);transition:color .15s;letter-spacing:.04em;text-transform:uppercase;font-weight:600}
+.bnav-btn .ico{font-size:20px;line-height:1}
+.bnav-btn.active{color:var(--blue)}
+
+/* ── Modal ────────────────────────────────────── */
+.overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.75);
+  display:flex;align-items:flex-end;justify-content:center;
+  z-index:200;padding:0;animation:fadeIn .15s ease;
+  backdrop-filter:blur(4px);
+}
+.overlay.center{align-items:center;padding:20px}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.sheet{
+  background:var(--surface);border-radius:20px 20px 0 0;
+  width:100%;max-height:90vh;display:flex;flex-direction:column;
+  animation:slideUp .2s ease;
+  padding-bottom:var(--safe-bottom);
+}
+.sheet.center-modal{border-radius:16px;max-width:460px;margin:auto}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sheet-handle{width:36px;height:4px;background:var(--border2);border-radius:2px;margin:12px auto 0}
+.sheet-hdr{display:flex;justify-content:space-between;align-items:center;padding:16px 20px 0}
+.sheet-title{font-size:17px;font-weight:700;color:var(--text)}
+.close-btn{width:28px;height:28px;border-radius:50%;background:var(--surface2);color:var(--muted);font-size:14px;display:flex;align-items:center;justify-content:center}
+.sheet-body{overflow-y:auto;padding:16px 20px;flex:1}
+.sheet-ftr{padding:12px 20px 16px;border-top:1px solid var(--border);display:flex;gap:8px}
+.btn-primary{flex:1;background:linear-gradient(135deg,var(--blue-dark),var(--blue));color:#fff;border-radius:10px;padding:13px;font-size:15px;font-weight:700;box-shadow:0 4px 14px var(--blue-glow);transition:all .15s}
+.btn-primary:active{transform:scale(.97)}
+.btn-cancel{border:1px solid var(--border2);border-radius:10px;padding:13px 18px;font-size:14px;color:var(--muted)}
+.btn-danger{background:var(--red-bg);border:1px solid var(--red);color:var(--red);border-radius:10px;padding:12px 18px;font-size:14px;font-weight:600}
+
+/* ── Form ─────────────────────────────────────── */
+.form-group{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
+.form-label{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.07em}
+.form-hint{font-size:11px;color:var(--dim);font-style:italic;margin-top:-2px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* ── Notification editor ──────────────────────── */
+.notif-editor{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+.notif-editor-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px}
+.notif-editor-sub{font-size:12px;color:var(--dim);margin-bottom:12px;line-height:1.5}
+.notif-chips{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.notif-chip{display:flex;justify-content:space-between;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:8px 12px;font-size:12px;color:var(--text2)}
+.chip-del{color:var(--dim);font-size:14px;padding:0 2px}
+.add-notif-row{display:flex;gap:8px;margin-bottom:10px}
+.add-notif-row input{flex:1}
+.add-notif-row .days-input{width:80px;flex:none}
+.btn-outline{border:1px solid var(--border2);border-radius:8px;padding:10px 14px;font-size:13px;color:var(--blue);white-space:nowrap}
+.quick-notifs{display:flex;gap:6px;flex-wrap:wrap}
+.quick-btn{background:none;border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:11px;color:var(--muted)}
+.quick-btn:active{background:var(--surface2)}
+
+/* ── Settings page ────────────────────────────── */
+.settings-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px;overflow:hidden}
+.settings-hdr{padding:14px 16px;border-bottom:1px solid var(--border);font-size:14px;font-weight:700;color:var(--text)}
+.settings-body{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.settings-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.settings-row-info{flex:1}
+.settings-row-title{font-size:14px;color:var(--text2);font-weight:500}
+.settings-row-sub{font-size:12px;color:var(--dim);margin-top:2px;line-height:1.4}
+.toggle{width:44px;height:26px;border-radius:13px;background:var(--border2);cursor:pointer;transition:background .2s;position:relative;flex-shrink:0;border:none}
+.toggle.on{background:var(--green)}
+.toggle::after{content:'';position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:3px;left:3px;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.toggle.on::after{transform:translateX(18px)}
+.step-list{display:flex;flex-direction:column;gap:12px}
+.step-item{display:flex;gap:12px}
+.step-num{width:24px;height:24px;border-radius:50%;background:var(--surface2);border:1px solid var(--border2);font-size:12px;font-weight:700;color:var(--blue);display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.step-text{font-size:13px;color:var(--muted);line-height:1.6}
+.step-text strong{color:var(--text2)}
+.notif-permission-banner{
+  background:var(--yellow-bg);border:1px solid var(--yellow);border-radius:var(--radius);
+  padding:14px;margin-bottom:14px;display:flex;gap:12px;align-items:flex-start;
+}
+.permission-icon{font-size:22px;flex-shrink:0}
+.permission-text{font-size:13px;color:var(--text2);line-height:1.5}
+.permission-text strong{color:var(--text)}
+.grant-btn{display:block;margin-top:10px;background:linear-gradient(135deg,var(--blue-dark),var(--blue));color:#fff;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:600;text-align:center;box-shadow:0 2px 8px var(--blue-glow)}
+
+/* ── Toast ────────────────────────────────────── */
+.toast{
+  position:fixed;bottom:calc(70px + var(--safe-bottom));left:16px;right:16px;
+  border-radius:10px;padding:13px 16px;font-size:13px;font-weight:600;
+  color:var(--text);box-shadow:0 8px 32px rgba(0,0,0,.5);
+  animation:slideUp .2s ease;z-index:500;text-align:center;
+}
+.toast.success{background:var(--green-bg);border:1px solid var(--green)}
+.toast.error{background:var(--red-bg);border:1px solid var(--red)}
+.toast.info{background:var(--surface2);border:1px solid var(--border2)}
+
+/* ── Empty state ──────────────────────────────── */
+.empty-state{text-align:center;padding:60px 20px;color:var(--dim)}
+.empty-icon{font-size:48px;margin-bottom:14px}
+.empty-title{font-size:16px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.empty-sub{font-size:13px;line-height:1.5}
+
+/* ── Install banner ───────────────────────────── */
+.install-banner{
+  background:linear-gradient(135deg,#0f1923,#0d1117);
+  border:1px solid var(--blue-dark);border-radius:var(--radius);
+  padding:14px;margin-bottom:14px;display:flex;gap:10px;align-items:flex-start;
+}
+.install-content{flex:1;font-size:13px;color:var(--text2);line-height:1.5}
+.install-content strong{color:var(--text);display:block;margin-bottom:4px}
+.install-btn{background:var(--blue-dark);color:#fff;border-radius:7px;padding:7px 14px;font-size:12px;font-weight:600;white-space:nowrap;flex-shrink:0;align-self:center}
+.dismiss-x{color:var(--dim);font-size:16px;padding:2px;flex-shrink:0}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Top Nav -->
+  <div class="topnav">
+    <div class="brand">
+      <div class="brand-icon">⚓</div>
+      <div>
+        <div class="brand-name">CertTrack</div>
+        <div class="brand-sub">Renewal Manager</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <div class="nav-tabs" id="navTabs">
+        <button class="nav-tab active" onclick="switchPage('dashboard')">Dashboard</button>
+        <button class="nav-tab" onclick="switchPage('settings')">Settings</button>
+      </div>
+      <button class="add-fab" onclick="openAdd()" title="Add Certificate" id="addFab">+</button>
+    </div>
+  </div>
+
+  <!-- Scrollable main -->
+  <div class="main-scroll">
+
+    <!-- ── DASHBOARD PAGE ── -->
+    <div class="page active" id="page-dashboard">
+
+      <!-- Install banner (shown if installable) -->
+      <div class="install-banner" id="installBanner" style="display:none">
+        <div class="install-content">
+          <strong>📲 Install CertTrack on your phone</strong>
+          Tap below to add to your home screen for offline use and real push notifications.
+        </div>
+        <button class="install-btn" onclick="triggerInstall()">Install</button>
+        <button class="dismiss-x" onclick="document.getElementById('installBanner').style.display='none'">✕</button>
+      </div>
+
+      <!-- Permission banner -->
+      <div class="notif-permission-banner" id="permBanner" style="display:none">
+        <div class="permission-icon">🔔</div>
+        <div class="permission-text">
+          <strong>Enable notifications</strong>
+          Allow CertTrack to send pop-up reminders when your renewals are due.
+          <button class="grant-btn" onclick="requestPermission()">Enable Notifications</button>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-row" id="statsRow"></div>
+
+      <!-- Filters -->
+      <div class="filter-row">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input class="search-input" id="searchInput" type="search" placeholder="Search…" oninput="render()"/>
+        </div>
+        <select class="sort-select" id="sortSelect" onchange="render()">
+          <option value="renewal">Renewal ↑</option>
+          <option value="expiry">Expiry ↑</option>
+          <option value="name">Name A–Z</option>
+        </select>
+      </div>
+
+      <!-- Category pills -->
+      <div class="cat-row" id="catRow"></div>
+
+      <!-- Cards -->
+      <div class="card-list" id="cardList"></div>
+    </div>
+
+    <!-- ── SETTINGS PAGE ── -->
+    <div class="page" id="page-settings">
+      <div id="settingsContent"></div>
+    </div>
+
+  </div><!-- end main-scroll -->
+</div><!-- end app -->
+
+<!-- ── ADD / EDIT MODAL ── -->
+<div class="overlay" id="modalOverlay" style="display:none" onclick="closeModal(event)">
+  <div class="sheet" id="modalSheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-hdr">
+      <span class="sheet-title" id="modalTitle">Add Certificate</span>
+      <button class="close-btn" onclick="closeModal()">✕</button>
+    </div>
+    <div class="sheet-body" id="modalBody"></div>
+    <div class="sheet-ftr">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveForm()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── DELETE CONFIRM ── -->
+<div class="overlay center" id="deleteOverlay" style="display:none" onclick="closeDelete(event)">
+  <div class="sheet center-modal" style="max-width:340px">
+    <div class="sheet-hdr" style="padding-bottom:16px">
+      <span class="sheet-title">Delete entry?</span>
+      <button class="close-btn" onclick="closeDelete()">✕</button>
+    </div>
+    <div style="padding:0 20px 0;font-size:13px;color:var(--muted)">This cannot be undone.</div>
+    <div class="sheet-ftr">
+      <button class="btn-cancel" onclick="closeDelete()">Cancel</button>
+      <button class="btn-danger" onclick="confirmDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── TOAST ── -->
+<div class="toast" id="toast" style="display:none"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+const CATS = ['All','Endorsement','Certificate','License','Training','Other'];
+const CAT_ICONS = {Endorsement:'⚓',Certificate:'📜',License:'🪪',Training:'🎓',Other:'📋'};
+let items = [];
+let filterCat = 'All';
+let filterStatus = 'All';
+let expandedId = null;
+let editingId = null;
+let deleteTargetId = null;
+let formNotifs = [];
+let newNotifLabel = '';
+let newNotifDays = 30;
+let deferredInstall = null;
+let swReg = null;
+
+// ── Persist ──────────────────────────────────────────
+function loadItems(){
+  try{ items = JSON.parse(localStorage.getItem('ct-items')||'null') || sampleData(); }
+  catch{ items = sampleData(); }
+}
+function saveItems(){
+  localStorage.setItem('ct-items', JSON.stringify(items));
+  syncToIDB();
+}
+
+async function syncToIDB(){
+  if(!swReg) return;
+  try{
+    const db = await idbOpen();
+    await idbSet(db,'ct-items',items);
+  }catch{}
+}
+
+// ── IndexedDB (mirrors localStorage for SW) ───────────
+function idbOpen(){
+  return new Promise((res,rej)=>{
+    const r=indexedDB.open('certtrack',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+    r.onsuccess=()=>res(r.result);
+    r.onerror=()=>rej(r.error);
+  });
+}
+function idbSet(db,key,val){
+  return new Promise((res,rej)=>{
+    const tx=db.transaction('kv','readwrite');
+    tx.objectStore('kv').put(val,key);
+    tx.oncomplete=()=>res();
+    tx.onerror=()=>rej(tx.error);
+  });
+}
+
+// ── Helpers ──────────────────────────────────────────
+function today(){ const d=new Date(); d.setHours(0,0,0,0); return d; }
+function daysUntil(ds){ if(!ds)return null; return Math.ceil((new Date(ds)-today())/86400000); }
+function addDays(ds,n){ if(!ds)return''; const d=new Date(ds+'T00:00:00'); d.setDate(d.getDate()+n); return d.toISOString().split('T')[0]; }
+function fmtDate(ds){ if(!ds)return'—'; return new Date(ds+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); }
+function fmtShort(ds){ if(!ds)return'—'; return new Date(ds+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'2-digit'}); }
+function uid(){ return 'i'+Date.now()+Math.random().toString(36).slice(2,6); }
+
+function getStatus(item){
+  const d=daysUntil(item.expDate);
+  if(d===null) return 'active';
+  if(d<0) return 'expired';
+  const w=item.warnDays||60;
+  return d<=w?'expiring':'active';
+}
+const ST={
+  active:  {label:'Active',       color:'var(--green)', bg:'var(--green-bg)', ring:'var(--green-ring)'},
+  expiring:{label:'Expiring Soon',color:'var(--yellow)',bg:'var(--yellow-bg)',ring:'var(--yellow-ring)'},
+  expired: {label:'Expired',      color:'var(--red)',   bg:'var(--red-bg)',   ring:'var(--red-ring)'},
+};
+
+function sorted(){
+  const s=document.getElementById('sortSelect')?.value||'renewal';
+  const q=(document.getElementById('searchInput')?.value||'').toLowerCase();
+  return items
+    .filter(i=>filterCat==='All'||i.category===filterCat)
+    .filter(i=>filterStatus==='All'||getStatus(i)===filterStatus)
+    .filter(i=>!q||i.name.toLowerCase().includes(q)||(i.issuer||'').toLowerCase().includes(q))
+    .sort((a,b)=>{
+      if(s==='renewal'){
+        if(!a.renewalDate&&!b.renewalDate)return 0;
+        if(!a.renewalDate)return 1; if(!b.renewalDate)return -1;
+        return new Date(a.renewalDate)-new Date(b.renewalDate);
+      }
+      if(s==='expiry'){
+        if(!a.expDate&&!b.expDate)return 0;
+        if(!a.expDate)return 1; if(!b.expDate)return -1;
+        return new Date(a.expDate)-new Date(b.expDate);
+      }
+      return a.name.localeCompare(b.name);
+    });
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════════════
+function render(){
+  renderStats();
+  renderCats();
+  renderCards();
+}
+
+function renderStats(){
+  const counts={active:0,expiring:0,expired:0};
+  items.forEach(i=>counts[getStatus(i)]++);
+  const el=document.getElementById('statsRow');
+  el.innerHTML=['active','expiring','expired'].map(s=>`
+    <div class="stat-card ${filterStatus===s?'active-filter':''}" style="color:${ST[s].color.replace('var(','').replace(')','')};--c:${ST[s].color}" onclick="toggleStatusFilter('${s}')">
+      <div class="stat-num" style="color:${s==='active'?'#3fb950':s==='expiring'?'#d29922':'#f85149'}">${counts[s]}</div>
+      <div class="stat-lbl">${ST[s].label}</div>
+    </div>
+  `).join('');
+}
+
+function renderCats(){
+  const el=document.getElementById('catRow');
+  el.innerHTML=CATS.map(c=>`
+    <button class="cat-pill ${filterCat===c?'active':''}" onclick="setCat('${c}')">
+      ${c!=='All'?CAT_ICONS[c]+' ':''}${c}
+    </button>
+  `).join('');
+}
+
+function renderCards(){
+  const list=sorted();
+  const el=document.getElementById('cardList');
+  if(!list.length){
+    el.innerHTML=`<div class="empty-state">
+      <div class="empty-icon">📋</div>
+      <div class="empty-title">No certificates found</div>
+      <div class="empty-sub">Tap <strong>+</strong> to add your first entry</div>
+    </div>`;
+    return;
+  }
+  el.innerHTML=list.map(item=>{
+    const st=getStatus(item);
+    const m=ST[st];
+    const days=daysUntil(item.expDate);
+    const rdays=daysUntil(item.renewalDate);
+    const exp=expandedId===item.id;
+    const daysStr=days===null?'No expiry set':days<0?`${Math.abs(days)}d overdue`:days===0?'Expires TODAY!':days===1?'1 day left':`${days} days left`;
+    const accentColor=st==='active'?'#3fb950':st==='expiring'?'#d29922':'#f85149';
+
+    return `<div class="cert-card ${st}" id="card-${item.id}">
+      <div class="card-accent" style="background:${accentColor}"></div>
+      <div class="card-header" onclick="toggleExpand('${item.id}')">
+        <div style="flex:1;min-width:0">
+          <div class="card-meta-row">
+            <span class="cat-badge" style="background:${m.bg.replace('var(','').replace(')','')};color:${accentColor}">${CAT_ICONS[item.category]||'📋'} ${item.category}</span>
+          </div>
+          <div class="cert-name">${esc(item.name)}</div>
+          ${item.issuer?`<div class="cert-issuer">${esc(item.issuer)}</div>`:''}
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0">
+          <div class="status-pill" style="background:${m.bg.replace('var(','').replace(')','')};color:${accentColor};border-color:${accentColor}40">
+            <span class="status-dot" style="background:${accentColor}"></span>${m.label}
+          </div>
+          <div class="days-chip">${daysStr}</div>
+          <div style="font-size:16px;color:var(--dim);margin-top:2px">${exp?'▲':'▼'}</div>
+        </div>
+      </div>
+
+      <div class="date-strip">
+        <div class="date-cell">
+          <span class="dlbl">Issued</span>
+          <span class="dval">${fmtShort(item.issueDate)}</span>
+        </div>
+        <div class="date-cell">
+          <span class="dlbl">Expires</span>
+          <span class="dval" style="color:${accentColor}">${fmtShort(item.expDate)}</span>
+        </div>
+        <div class="date-cell">
+          <span class="dlbl">Renew by</span>
+          <span class="dval" style="color:${rdays!==null&&rdays<=14?'#d29922':'var(--text2)'}">${fmtShort(item.renewalDate)}${rdays!==null&&rdays>=0?` <span style="font-size:10px;color:var(--dim)">${rdays}d</span>`:''}</span>
+        </div>
+      </div>
+
+      <div class="card-actions">
+        <button class="ghost-btn" onclick="openEdit('${item.id}')">✏ Edit</button>
+        <button class="ghost-btn danger" onclick="openDelete('${item.id}')">✕ Delete</button>
+      </div>
+
+      ${exp?renderExpanded(item):''}
+    </div>`;
+  }).join('');
+}
+
+function renderExpanded(item){
+  const notifs=item.notifications||[];
+  const sentMap=getSentMap();
+  return `<div class="expanded-panel">
+    ${item.notes?`<div class="notes-row"><span class="notes-lbl">Notes</span>${esc(item.notes)}</div>`:''}
+    <div>
+      <div class="notif-section-title">
+        🔔 Notification Schedule
+        ${notifs.some(n=>sentMap[item.id+'-'+n.id])?`<button style="font-size:11px;border:1px solid var(--border);border-radius:4px;padding:2px 8px;color:var(--dim)" onclick="resetSent('${item.id}')">Reset sent</button>`:''}
+      </div>
+      ${!notifs.length?'<div class="no-notif" style="margin-top:6px">No notifications set — edit to add</div>':''}
+      <div class="notif-list">
+        ${notifs.map(n=>{
+          const key=item.id+'-'+n.id;
+          const wasSent=!!sentMap[key];
+          const trigger=item.expDate?addDays(item.expDate,-n.daysBefore):'';
+          const trigDays=trigger?daysUntil(trigger):null;
+          return `<div class="notif-row" style="opacity:${wasSent?.55:1}">
+            <div class="notif-info">
+              <span class="notif-label">${esc(n.label)}</span>
+              <span class="notif-meta">${n.daysBefore}d before expiry${trigger?' · triggers '+fmtShort(trigger):''}${trigDays!==null&&trigDays>0?' (in '+trigDays+'d)':trigDays===0?' (today!)':''}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+              ${wasSent?'<span class="sent-badge">✓ Sent</span>':''}
+              <button class="ghost-btn" onclick="testNotification('${item.id}','${n.id}')" style="color:var(--blue);border-color:var(--blue-dark)">▶ Test</button>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderSettings(){
+  const perm=Notification.permission;
+  const hasPerms=perm==='granted';
+  document.getElementById('settingsContent').innerHTML=`
+
+    ${perm==='denied'?`<div class="notif-permission-banner">
+      <div class="permission-icon">⚠️</div>
+      <div class="permission-text">
+        <strong>Notifications blocked</strong>
+        Go to your browser/app settings → Site permissions → Notifications → Allow for this site.
+      </div>
+    </div>`:''}
+
+    <div class="settings-section">
+      <div class="settings-hdr">🔔 Notifications</div>
+      <div class="settings-body">
+        <div class="settings-row">
+          <div class="settings-row-info">
+            <div class="settings-row-title">Push Notifications</div>
+            <div class="settings-row-sub">Status: <strong style="color:${hasPerms?'var(--green)':'var(--yellow)'}">${perm}</strong></div>
+          </div>
+          ${!hasPerms?`<button class="btn-outline" onclick="requestPermission()">Enable</button>`:'<span style="font-size:18px">✅</span>'}
+        </div>
+        <div class="settings-row">
+          <div class="settings-row-info">
+            <div class="settings-row-title">Check on app open</div>
+            <div class="settings-row-sub">Fire any overdue notifications when you open CertTrack</div>
+          </div>
+          <span style="font-size:18px">✅</span>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:12px">
+          <button class="btn-outline" style="width:100%" onclick="sendTestNotif()">📳 Send Test Notification</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-hdr">📲 Install as App</div>
+      <div class="settings-body">
+        <div class="step-list">
+          <div class="step-item"><div class="step-num">1</div><div class="step-text">Open this page in <strong>Chrome on Android</strong></div></div>
+          <div class="step-item"><div class="step-num">2</div><div class="step-text">Tap the <strong>3-dot menu (⋮)</strong> in Chrome's top-right corner</div></div>
+          <div class="step-item"><div class="step-num">3</div><div class="step-text">Tap <strong>"Add to Home screen"</strong> → <strong>Add</strong></div></div>
+          <div class="step-item"><div class="step-num">4</div><div class="step-text">CertTrack now appears on your home screen like a real app, works offline, and can send pop-up notifications</div></div>
+        </div>
+        ${deferredInstall?`<button class="btn-primary" style="margin-top:14px" onclick="triggerInstall()">📲 Install Now</button>`:''}
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-hdr">⚠️ Notification Limits</div>
+      <div class="settings-body">
+        <div style="font-size:13px;color:var(--muted);line-height:1.6">
+          <p style="margin-bottom:8px">Android PWAs fire notifications <strong style="color:var(--text2)">when you open the app</strong>. For notifications while the app is closed, you need to host this page on a real HTTPS server (e.g. free GitHub Pages) — see below.</p>
+          <p>Background sync works on Android Chrome when the app is <strong style="color:var(--text2)">installed to your home screen</strong> and you have a network connection.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-hdr">🌐 Free Hosting (Optional)</div>
+      <div class="settings-body">
+        <div class="step-list">
+          <div class="step-item"><div class="step-num">1</div><div class="step-text">Create a free account at <strong>github.com</strong></div></div>
+          <div class="step-item"><div class="step-num">2</div><div class="step-text">Create a new repository, upload <strong>index.html</strong>, <strong>sw.js</strong>, and <strong>manifest.json</strong></div></div>
+          <div class="step-item"><div class="step-num">3</div><div class="step-text">Go to repo Settings → Pages → set source to <strong>main branch</strong></div></div>
+          <div class="step-item"><div class="step-num">4</div><div class="step-text">Your app lives at <strong>yourusername.github.io/reponame</strong> — open it in Chrome on Android and install to home screen</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-hdr">🗃 Data</div>
+      <div class="settings-body">
+        <div class="settings-row">
+          <div class="settings-row-info">
+            <div class="settings-row-title">Export data</div>
+            <div class="settings-row-sub">Download all your certificates as a JSON backup</div>
+          </div>
+          <button class="btn-outline" onclick="exportData()">Export</button>
+        </div>
+        <div class="settings-row" style="margin-top:8px">
+          <div class="settings-row-info">
+            <div class="settings-row-title">Import data</div>
+            <div class="settings-row-sub">Restore from a previous export</div>
+          </div>
+          <button class="btn-outline" onclick="document.getElementById('importFile').click()">Import</button>
+          <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)"/>
+        </div>
+      </div>
+    </div>
+    <div style="text-align:center;padding:20px 0;font-size:11px;color:var(--dim)">CertTrack v2.0 · All data stored locally on your device</div>
+  `;
+}
+
+// ═══════════════════════════════════════════════════════
+//  INTERACTIONS
+// ═══════════════════════════════════════════════════════
+function switchPage(p){
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  document.querySelectorAll('.nav-tab').forEach((t,i)=>t.classList.toggle('active',['dashboard','settings'][i]===p));
+  document.getElementById('addFab').style.display=p==='dashboard'?'flex':'none';
+  if(p==='settings') renderSettings();
+}
+
+function toggleStatusFilter(s){ filterStatus=filterStatus===s?'All':s; render(); }
+function setCat(c){ filterCat=c; render(); }
+function toggleExpand(id){ expandedId=expandedId===id?null:id; renderCards(); }
+
+// ── Modal ──────────────────────────────────────────────
+function openAdd(){
+  editingId=null;
+  formNotifs=[];
+  document.getElementById('modalTitle').textContent='Add Certificate';
+  document.getElementById('modalBody').innerHTML=buildForm({});
+  document.getElementById('modalOverlay').style.display='flex';
+  document.body.style.overflow='hidden';
+  updateNotifList();
+}
+function openEdit(id){
+  const item=items.find(i=>i.id==id);
+  if(!item)return;
+  editingId=id;
+  formNotifs=[...(item.notifications||[]).map(n=>({...n}))];
+  document.getElementById('modalTitle').textContent='Edit Certificate';
+  document.getElementById('modalBody').innerHTML=buildForm(item);
+  document.getElementById('modalOverlay').style.display='flex';
+  document.body.style.overflow='hidden';
+  updateNotifList();
+}
+function closeModal(e){
+  if(e&&e.target!==document.getElementById('modalOverlay'))return;
+  document.getElementById('modalOverlay').style.display='none';
+  document.body.style.overflow='';
+}
+
+function buildForm(item){
+  return `
+  <div class="form-row">
+    <div class="form-group" style="grid-column:1/-1">
+      <label class="form-label">Name *</label>
+      <input id="f-name" value="${esc(item.name||'')}" placeholder="e.g. Coast Guard Medical Certificate"/>
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="form-group">
+      <label class="form-label">Category</label>
+      <select id="f-cat">
+        ${['Endorsement','Certificate','License','Training','Other'].map(c=>`<option${item.category===c?' selected':''}>${c}</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Issuing Organization</label>
+      <input id="f-issuer" value="${esc(item.issuer||'')}" placeholder="e.g. US Coast Guard"/>
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="form-group">
+      <label class="form-label">Issue Date</label>
+      <input id="f-issued" type="date" value="${item.issueDate||''}"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Expiration Date</label>
+      <input id="f-exp" type="date" value="${item.expDate||''}"/>
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="form-group">
+      <label class="form-label">Renewal Target Date</label>
+      <span class="form-hint">When you plan to submit (can be before expiry)</span>
+      <input id="f-renewal" type="date" value="${item.renewalDate||''}"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Warn me within X days of expiry</label>
+      <input id="f-warn" type="number" value="${item.warnDays||60}" placeholder="60"/>
+    </div>
+  </div>
+  <div class="form-group">
+    <label class="form-label">Notes</label>
+    <textarea id="f-notes" style="height:64px" placeholder="Renewal portal, instructions, etc.">${esc(item.notes||'')}</textarea>
+  </div>
+
+  <!-- Notification editor -->
+  <div class="notif-editor">
+    <div class="notif-editor-title">🔔 Notification Schedule</div>
+    <div class="notif-editor-sub">Set reminders at any interval — e.g. 365 days before for yearly renewal of a 2-year cert.</div>
+    <div id="notifChips" class="notif-chips"></div>
+    <div class="add-notif-row">
+      <input id="notifLabel" placeholder='Label, e.g. "1 year before expiry"' oninput="newNotifLabel=this.value"/>
+      <input class="days-input" id="notifDays" type="number" value="30" placeholder="Days" oninput="newNotifDays=parseInt(this.value)||30"/>
+      <button class="btn-outline" onclick="addNotif()">+ Add</button>
+    </div>
+    <div class="quick-notifs">
+      <span style="font-size:11px;color:var(--dim)">Quick:</span>
+      ${[{l:'1 yr',d:365},{l:'6 mo',d:180},{l:'90d',d:90},{l:'60d',d:60},{l:'30d',d:30}].map(q=>`
+        <button class="quick-btn" onclick="quickAddNotif('${q.l} before expiry',${q.d})">+${q.l}</button>
+      `).join('')}
+    </div>
+  </div>`;
+}
+
+function updateNotifList(){
+  const el=document.getElementById('notifChips');
+  if(!el)return;
+  if(!formNotifs.length){ el.innerHTML='<div class="no-notif">No notifications yet</div>'; return; }
+  el.innerHTML=formNotifs.map(n=>`
+    <div class="notif-chip">
+      <span>📧 ${esc(n.label)} <span style="color:var(--dim)">(${n.daysBefore}d before)</span></span>
+      <button class="chip-del" onclick="removeNotif('${n.id}')">✕</button>
+    </div>
+  `).join('');
+}
+
+function addNotif(){
+  const lbl=document.getElementById('notifLabel')?.value?.trim()||newNotifLabel;
+  const days=parseInt(document.getElementById('notifDays')?.value)||newNotifDays;
+  if(!lbl)return;
+  formNotifs.push({id:uid(),label:lbl,daysBefore:days,sent:false});
+  if(document.getElementById('notifLabel')) document.getElementById('notifLabel').value='';
+  updateNotifList();
+}
+function quickAddNotif(label,days){
+  if(formNotifs.some(n=>n.daysBefore===days))return;
+  formNotifs.push({id:uid(),label:label,daysBefore:days,sent:false});
+  updateNotifList();
+}
+function removeNotif(id){ formNotifs=formNotifs.filter(n=>n.id!==id); updateNotifList(); }
+
+function saveForm(){
+  const name=document.getElementById('f-name')?.value?.trim();
+  if(!name)return showToast('Name is required','error');
+  const obj={
+    id: editingId||uid(),
+    name,
+    category: document.getElementById('f-cat')?.value||'Certificate',
+    issuer: document.getElementById('f-issuer')?.value||'',
+    issueDate: document.getElementById('f-issued')?.value||'',
+    expDate: document.getElementById('f-exp')?.value||'',
+    renewalDate: document.getElementById('f-renewal')?.value||'',
+    warnDays: parseInt(document.getElementById('f-warn')?.value)||60,
+    notes: document.getElementById('f-notes')?.value||'',
+    notifications: formNotifs,
+  };
+  if(editingId){ items=items.map(i=>i.id==editingId?obj:i); }
+  else{ items.push(obj); }
+  saveItems();
+  closeModal();
+  render();
+  showToast(editingId?'Entry updated ✓':'Certificate added ✓');
+  checkNotifications();
+}
+
+// ── Delete ─────────────────────────────────────────────
+function openDelete(id){ deleteTargetId=id; document.getElementById('deleteOverlay').style.display='flex'; }
+function closeDelete(e){ if(e&&e.target!==document.getElementById('deleteOverlay'))return; document.getElementById('deleteOverlay').style.display='none'; }
+function confirmDelete(){ items=items.filter(i=>i.id!=deleteTargetId); saveItems(); render(); closeDelete(); showToast('Deleted','error'); }
+
+// ── Notifications ──────────────────────────────────────
+function getSentMap(){
+  try{ return JSON.parse(localStorage.getItem('ct-sent')||'{}'); }catch{return{};}
+}
+function saveSentMap(m){ localStorage.setItem('ct-sent',JSON.stringify(m)); }
+
+function resetSent(itemId){
+  const m=getSentMap();
+  const item=items.find(i=>i.id==itemId);
+  if(!item)return;
+  item.notifications?.forEach(n=>delete m[itemId+'-'+n.id]);
+  saveSentMap(m);
+  renderCards();
+  showToast('Notifications reset');
+}
+
+async function requestPermission(){
+  if(!('Notification' in window)){ showToast('Notifications not supported in this browser','error'); return; }
+  const result=await Notification.requestPermission();
+  if(result==='granted'){
+    showToast('Notifications enabled! ✓');
+    document.getElementById('permBanner').style.display='none';
+    checkNotifications();
+  } else {
+    showToast('Notification permission denied','error');
+  }
+  if(document.getElementById('page-settings').classList.contains('active')) renderSettings();
+}
+
+async function checkNotifications(){
+  if(Notification.permission!=='granted') return;
+  const sent=getSentMap();
+  const t=today();
+  let changed=false;
+  for(const item of items){
+    for(const n of (item.notifications||[])){
+      const key=item.id+'-'+n.id;
+      if(sent[key]) continue;
+      if(!item.expDate) continue;
+      const d=daysUntil(item.expDate);
+      if(d!==null && d<=n.daysBefore){
+        await fireNotification(item,n,d);
+        sent[key]=new Date().toISOString();
+        changed=true;
+      }
+    }
+  }
+  if(changed){ saveSentMap(sent); renderCards(); }
+  // Also sync to SW
+  if(swReg?.active) swReg.active.postMessage({type:'CHECK_NOTIFICATIONS',items});
+}
+
+async function fireNotification(item,notif,daysLeft){
+  const exp=fmtDate(item.expDate);
+  let body;
+  if(daysLeft<0) body=`EXPIRED ${Math.abs(daysLeft)} days ago (${exp}). Renew immediately!`;
+  else if(daysLeft===0) body=`Expires TODAY (${exp}). Take action now!`;
+  else body=`${notif.label} — ${daysLeft} days until expiry (${exp}).`;
+  if(item.renewalDate) body+=` Renewal target: ${fmtDate(item.renewalDate)}.`;
+
+  if(swReg){
+    await swReg.showNotification(`⚓ ${item.name}`,{
+      body, icon:'./icon-192.png', badge:'./icon-192.png',
+      tag:`ct-${item.id}-${notif.id}`,
+      vibrate:[300,100,300,100,300],
+      data:{itemId:item.id}
+    });
+  } else {
+    new Notification(`⚓ ${item.name}`,{body,icon:'./icon-192.png'});
+  }
+}
+
+async function testNotification(itemId,notifId){
+  if(Notification.permission!=='granted'){
+    const r=await Notification.requestPermission();
+    if(r!=='granted'){ showToast('Notifications blocked','error'); return; }
+  }
+  const item=items.find(i=>i.id==itemId);
+  const notif=item?.notifications?.find(n=>n.id==notifId);
+  if(!item||!notif)return;
+  const days=daysUntil(item.expDate);
+  await fireNotification(item,notif,days??notif.daysBefore);
+  showToast('Test notification sent!');
+}
+
+async function sendTestNotif(){
+  if(Notification.permission!=='granted'){
+    await requestPermission(); return;
+  }
+  if(swReg){
+    swReg.active?.postMessage({type:'SHOW_TEST'});
+  } else {
+    new Notification('CertTrack Test 🔔',{body:'Notifications are working!',icon:'./icon-192.png'});
+  }
+  showToast('Test notification sent!');
+}
+
+// ── Export / Import ─────────────────────────────────────
+function exportData(){
+  const blob=new Blob([JSON.stringify(items,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`certtrack-backup-${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+}
+function importData(e){
+  const f=e.target.files[0]; if(!f)return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{
+      const d=JSON.parse(ev.target.result);
+      if(!Array.isArray(d)) throw new Error();
+      items=d; saveItems(); render();
+      showToast(`Imported ${d.length} entries ✓`);
+    }catch{ showToast('Invalid file','error'); }
+  };
+  r.readAsText(f);
+}
+
+// ── Install prompt ─────────────────────────────────────
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault(); deferredInstall=e;
+  document.getElementById('installBanner').style.display='flex';
+});
+async function triggerInstall(){
+  if(!deferredInstall)return;
+  deferredInstall.prompt();
+  const {outcome}=await deferredInstall.userChoice;
+  if(outcome==='accepted'){ document.getElementById('installBanner').style.display='none'; showToast('App installed! 🎉'); }
+  deferredInstall=null;
+}
+
+// ── Toast ──────────────────────────────────────────────
+let toastTimer;
+function showToast(msg,type='success'){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.className=`toast ${type}`; el.style.display='block';
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.style.display='none',3200);
+}
+
+// ── Escape ─────────────────────────────────────────────
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ── Sample data ────────────────────────────────────────
+function sampleData(){
+  const d=(n)=>addDays(new Date().toISOString().split('T')[0],n);
+  return[
+    {id:'s1',name:'Coast Guard Medical Certificate',category:'Certificate',issuer:'US Coast Guard NMC',issueDate:d(-365),expDate:d(365),renewalDate:d(0),warnDays:90,notes:'Submit via NMC portal. Renewal every year even though cert is valid 2 years.',notifications:[{id:'n1',label:'1 year before expiry',daysBefore:365,sent:false},{id:'n2',label:'6 months before expiry',daysBefore:180,sent:false},{id:'n3',label:'90 days before expiry',daysBefore:90,sent:false}]},
+    {id:'s2',name:'CPR / First Aid',category:'Training',issuer:'American Red Cross',issueDate:d(-600),expDate:d(45),renewalDate:d(15),warnDays:60,notes:'Online renewal available at redcross.org',notifications:[{id:'n4',label:'60 days before expiry',daysBefore:60,sent:false}]},
+    {id:'s3',name:'STCW Basic Safety',category:'Endorsement',issuer:'US Coast Guard NMC',issueDate:d(-1800),expDate:d(-30),renewalDate:d(-60),warnDays:90,notes:'Must retake course in person. Contact NMC.',notifications:[]},
+    {id:'s4',name:'TWIC Card',category:'License',issuer:'TSA',issueDate:d(-800),expDate:d(730),renewalDate:d(550),warnDays:60,notes:'',notifications:[{id:'n5',label:'6 months before expiry',daysBefore:180,sent:false}]},
+  ];
+}
+
+// ═══════════════════════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════════════════════
+async function boot(){
+  loadItems();
+  render();
+
+  // Notification permission banner
+  if('Notification' in window && Notification.permission==='default'){
+    document.getElementById('permBanner').style.display='flex';
+  }
+
+  // Service Worker
+  if('serviceWorker' in navigator){
+    try{
+      swReg=await navigator.serviceWorker.register('./sw.js',{scope:'./'});
+      await navigator.serviceWorker.ready;
+    }catch(e){ console.warn('SW registration failed:',e); }
+  }
+
+  // Check notifications on open
+  setTimeout(checkNotifications, 1500);
+
+  // Periodic background sync (Android Chrome)
+  if(swReg && 'periodicSync' in swReg){
+    try{
+      await swReg.periodicSync.register('certtrack-daily-check',{minInterval:24*60*60*1000});
+    }catch{}
+  }
+}
+
+boot();
+</script>
+</body>
+</html>
